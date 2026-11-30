@@ -27,13 +27,13 @@ requests==2.34.2
 # Testing dependencies
 pytest==9.2.0
 pytest-cov==7.1.0
-PyYAML==6.0.3  # tests/unit/test_k8s_manifests.py imports yaml
+PyYAML==6.0.4  # tests/unit/test_k8s_manifests.py imports yaml
 
 # Swagger UI
-flask-swagger-ui==5.35.0
+flask-swagger-ui==5.36.0
 
 # Redis-backed rate limiting + shell (no Celery: nothing uses a worker)
-redis==8.1.0
+redis==8.2.0
 # Flask-SocketIO's redis:// message_queue uses socketio.KombuManager, which
 # imports kombu at runtime; neither socketio package declares it as a
 # dependency, so it must stay pinned explicitly for the cross-pod MQ path.
