@@ -48,7 +48,7 @@ k8s-up: ## Render + deploy managed-db overlay (Cloud SQL; requires GCP_PROJECT_I
 	@if [ -z "$(GCP_PROJECT_ID)" ] || [ -z "$(BACKEND_DIGEST)" ] || [ -z "$(FRONTEND_DIGEST)" ]; then \
 		echo "error: refusing to apply unresolved/placeholder images or tokens."; \
 		echo "usage: make k8s-up GCP_PROJECT_ID=<project-id> BACKEND_DIGEST=sha256:<hex> FRONTEND_DIGEST=sha256:<hex>"; \
-		echo "(digests come from building + pushing manifests to Artifact Registry; see docs/k8s.md Images)"; \
+		echo "(digests come from building + pushing manifests to Artifact Registry; see docs/planning/k8s.md Images)"; \
 		exit 1; \
 	fi
 	kustomize build k8s/overlays/managed-db \

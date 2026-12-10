@@ -12,7 +12,7 @@ variable "region" {
 variable "zone" {
   type        = string
   default     = "us-central1-a"
-  description = "Zonal location for the ephemeral Autopilot cluster."
+  description = "Zonal location for the ephemeral Standard zonal cluster."
 }
 
 variable "environment" {

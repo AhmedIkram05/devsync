@@ -1,3 +1,5 @@
+> **Historical (2026-12-10):** superseded — kept for the record only. Live truth is in `README.md` and `docs/deep-dives.md`.
+
 # ADR 0001 — Greenfield GCP Standup, Not a Migration
 
 **Status:** Accepted (grill rounds 1–2)

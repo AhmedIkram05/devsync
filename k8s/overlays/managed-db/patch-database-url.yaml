@@ -50,7 +50,7 @@ spec:
   template:
     metadata:
       annotations:
-        cloudsql.cloud.google.com/instances: project-7f2bbd9a-c5f0-48d2-b08:us-central1:devsync-db
+        cloudsql.cloud.google.com/instances: GCP_PROJECT_ID:us-central1:devsync-db
     spec:
       $patch: merge
       containers:
@@ -109,7 +109,7 @@ spec:
   template:
     metadata:
       annotations:
-        cloudsql.cloud.google.com/instances: project-7f2bbd9a-c5f0-48d2-b08:us-central1:devsync-db
+        cloudsql.cloud.google.com/instances: GCP_PROJECT_ID:us-central1:devsync-db
     spec:
       $patch: merge
       containers:

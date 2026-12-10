@@ -86,12 +86,12 @@ adding `require_permission("can_create_tasks")` to `POST /tasks` or dropping
 | `/api/v1/auth/me` | GET | (authenticated) | Any |
 | `/api/v1/auth/permissions` | GET | (authenticated) | Any |
 | `/api/v1/tasks` | GET | (authenticated) | Developer |
-| `/api/v1/tasks` | POST | `role_required([TEAM_LEAD, ADMIN])` | Team Lead |
+| `/api/v1/tasks` | POST | `role_required([DEVELOPER, TEAM_LEAD, ADMIN])` | Developer |
 | `/api/v1/tasks/:id` | GET | (authenticated) | Developer |
 | `/api/v1/tasks/:id` | PUT | (authenticated — controller enforces ownership) | Developer |
-| `/api/v1/tasks/:id` | DELETE | `role_required([ADMIN])` | Admin |
+| `/api/v1/tasks/:id` | DELETE | `role_required([DEVELOPER, TEAM_LEAD, ADMIN])` | Developer |
 | `/api/v1/tasks/:id/comments` | GET/POST | `require_permission('can_comment_on_tasks')` | Developer |
-| `/api/v1/users` | GET | `role_at_least(TEAM_LEAD)` | Team Lead |
+| `/api/v1/users` | GET | `role_at_least(DEVELOPER)` | Developer |
 | `/api/v1/users/:id` | GET | self or `role_at_least(TEAM_LEAD)` | Developer (self) |
 | `/api/v1/projects` | GET | (authenticated) | Developer |
 | `/api/v1/projects` | POST | `role_required([TEAM_LEAD, ADMIN])` | Team Lead |

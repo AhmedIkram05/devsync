@@ -24,6 +24,10 @@ REGION="${REGION:-us-central1}"
 DB_INSTANCE="${DB_INSTANCE:-devsync-db}"
 PSA_RANGE="${PSA_RANGE:-google-managed-services-default}"
 PSA_PREFIX="${PSA_PREFIX:-24}"  # /24 — Cloud SQL needs one; nothing else shares it
+# Terraform (infra/terraform/cloudsql.tf) owns the live range at
+# 10.50.40.0/24 (adopted from the API); pin the create to the same address
+# so a fresh project cannot drift from what TF will plan against.
+PSA_ADDRESS="${PSA_ADDRESS:-10.50.40.0}"
 VPC="${VPC:-default}"
 DB_API="${DB_API:-DATABASE_URL}"
 
@@ -31,9 +35,10 @@ DB_API="${DB_API:-DATABASE_URL}"
 gcloud services enable sqladmin.googleapis.com servicenetworking.googleapis.com --project="$PROJECT_ID"
 
 # 2. PSA range + peering (no CIDR collision: pods 10.24.0.0/14, svc 34.118.224.0/20,
-#    default subnet 10.128.0.0/20, PSA lands on 10.60.0.0/24; existing range no-ops).
+#    default subnet 10.128.0.0/20, PSA range 10.50.40.0/24 per infra/terraform/cloudsql.tf;
+#    existing range no-ops).
 gcloud compute addresses create "$PSA_RANGE" \
-  --global --purpose=VPC_PEERING --prefix-length="$PSA_PREFIX" \
+  --global --purpose=VPC_PEERING --prefix-length="$PSA_PREFIX" --address="$PSA_ADDRESS" \
   --network="$VPC" --project="$PROJECT_ID" \
   --description "Cloud SQL private services access" 2>/dev/null || true
 gcloud services vpc-peerings connect --service=servicenetworking.googleapis.com \
@@ -76,4 +81,4 @@ DSN=$(printf 'postgresql://devsync:%s@%s:5432/devsync?sslmode=require' "$PW" "$I
 printf '%s' "$DSN" | gcloud secrets versions add "$DB_API" --project="$PROJECT_ID" --data-file=-
 
 echo "private_ip=$IP"
-echo "DATABASE_URL (version +) pushed to Secret Manager — ESO picks it up within 1h, or annotate the ExternalSecret with force-sync=\$(date +%s)."
+echo "DATABASE_URL (version +) pushed to Secret Manager — ESO picks it up within 5m (refreshInterval in k8s/base/externalsecret.yaml), or annotate the ExternalSecret with force-sync=\$(date +%s)."

@@ -35,21 +35,20 @@ tags:
 
 components:
   securitySchemes:
-    BearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
     CookieAuth:
       type: apiKey
       in: cookie
       name: access_token_cookie
       description: >
-        Double-submit CSRF protection is enabled. Any POST, PUT, PATCH or DELETE
-        made with this cookie must also send an X-CSRF-TOKEN header carrying the
-        value of the csrf_access_token cookie; POST /auth/refresh uses
-        csrf_refresh_token instead. GET is exempt. The cookie takes precedence
-        over the Authorization header, so the header is required even when a
-        valid bearer token is also sent. See docs/backend/api-conventions.md.
+        Cookies-only auth (JWT_TOKEN_LOCATION is ["cookies"]): HTTP requests
+        carry the JWT in HttpOnly cookies; there is no bearer scheme and the
+        frontend strips any Authorization header. Access tokens last 15
+        minutes and refresh tokens 7 days by default. Double-submit CSRF
+        protection is enabled. Any POST, PUT, PATCH or DELETE made with this
+        cookie must also send an X-CSRF-TOKEN header carrying the value of
+        the csrf_access_token cookie; POST /auth/refresh uses
+        csrf_refresh_token instead. GET is exempt. See
+        docs/backend/api-conventions.md.
 
   schemas:
     ErrorEnvelope:
@@ -815,7 +814,6 @@ components:
       additionalProperties: true
 
 security:
-  - BearerAuth: []
   - CookieAuth: []
 
 paths:
@@ -844,7 +842,7 @@ paths:
                   enum: [developer, team_lead, admin]
             example:
               name: Sara Lindqvist
-              email: sara.lindqvist@devsyncapp.me
+              email: user@example.com
               password: correct-horse-battery
               role: developer
       responses:
@@ -906,7 +904,7 @@ paths:
                 password:
                   type: string
             example:
-              email: ahmed.ikram@devsyncapp.me
+              email: user@example.com
               password: correct-horse-battery
       responses:
         '200':
@@ -921,7 +919,7 @@ paths:
                 user:
                   id: 1
                   name: Ahmed Ikram
-                  email: ahmed.ikram@devsyncapp.me
+                  email: user@example.com
                   role: admin
         '400':
           description: Request body was missing, not JSON, or failed validation
@@ -1063,7 +1061,7 @@ paths:
                 user:
                   id: 7
                   name: Lena Fischer
-                  email: lena.fischer@devsyncapp.me
+                  email: user@example.com
                   role: developer
                   github_username: lfischer
                   avatar: https://avatars.githubusercontent.com/u/77412003?v=4
@@ -1119,7 +1117,7 @@ paths:
                 password:
                   type: string
             example:
-              identifier: ahmed.ikram@devsyncapp.me
+              identifier: user@example.com
               role: developer
       responses:
         '200':
@@ -1229,7 +1227,7 @@ paths:
                 users:
                 - id: 1
                   name: Ahmed Ikram
-                  email: ahmed.ikram@devsyncapp.me
+                  email: user@example.com
                   role: admin
                   github_username: ahmedikram
                   avatar: https://avatars.githubusercontent.com/u/58231047?v=4
@@ -1288,7 +1286,7 @@ paths:
                 user:
                   id: 7
                   name: Lena Fischer
-                  email: lena.fischer@devsyncapp.me
+                  email: user@example.com
                   role: developer
                   github_username: lfischer
                   avatar: https://avatars.githubusercontent.com/u/77412003?v=4
@@ -1384,7 +1382,7 @@ paths:
                 user:
                   id: 7
                   name: Lena Fischer
-                  email: lena.fischer@devsyncapp.me
+                  email: user@example.com
                   role: developer
                   github_username: lfischer
                   avatar: https://avatars.githubusercontent.com/u/77412003?v=4
@@ -1528,7 +1526,7 @@ paths:
                 user:
                   id: 7
                   name: Lena Fischer
-                  email: lena.fischer@devsyncapp.me
+                  email: user@example.com
                   role: developer
                   github_username: lfischer
                   avatar: https://avatars.githubusercontent.com/u/77412003?v=4
@@ -1589,7 +1587,7 @@ paths:
                   type: string
             example:
               name: Ahmed Ikram
-              email: ahmed.ikram@devsyncapp.me
+              email: user@example.com
       responses:
         '200':
           description: Profile updated successfully
@@ -1601,7 +1599,7 @@ paths:
                 user:
                   id: 7
                   name: Lena Fischer
-                  email: lena.fischer@devsyncapp.me
+                  email: user@example.com
                   role: developer
                   github_username: lfischer
                   avatar: https://avatars.githubusercontent.com/u/77412003?v=4
@@ -3419,6 +3417,73 @@ paths:
                 error: An unexpected error occurred
                 traceback: null
 
+  /dashboard/developer-progress:
+    get:
+      summary: Get server-side per-developer task aggregates
+      tags: [Dashboard]
+      operationId: getDeveloperProgress
+      responses:
+        '200':
+          description: Per-developer progress payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardResponse'
+              example:
+                developers:
+                - id: 3
+                  name: Example Developer
+                  role: developer
+                  total_tasks: 12
+                  completed_tasks: 9
+                  active_tasks: 3
+                  recent_tasks:
+                  - id: 412
+                    title: Example task
+                    status: in_progress
+                    priority: medium
+                    progress: 40
+                    project_id: 2
+                    project_name: DevSync Web
+        '401':
+          description: Access token missing, malformed or expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedError'
+              example:
+                status: error
+                message: Missing or invalid access token
+                error: token_expired
+        '403':
+          description: Authenticated, but the role or permission is insufficient
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenError'
+              example:
+                message: Insufficient permissions
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RateLimitError'
+              example:
+                status: error
+                message: Global rate limit exceeded. Please try again later.
+        '500':
+          description: Unhandled server-side failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalServerError'
+              example:
+                status: error
+                message: Internal server error
+                error: An unexpected error occurred
+                traceback: null
+
   /dashboard/projects/{project_id}:
     parameters:
       - name: project_id
@@ -3517,7 +3582,7 @@ paths:
                 users:
                 - id: 1
                   name: Ahmed Ikram
-                  email: ahmed.ikram@devsyncapp.me
+                  email: user@example.com
                   role: admin
                   github_username: ahmedikram
                   avatar: https://avatars.githubusercontent.com/u/58231047?v=4
@@ -3584,7 +3649,7 @@ paths:
                   enum: [developer, team_lead, admin]
             example:
               name: Sara Lindqvist
-              email: sara.lindqvist@devsyncapp.me
+              email: user@example.com
               password: correct-horse-battery
               role: developer
       responses:
@@ -3598,7 +3663,7 @@ paths:
                 user:
                   id: 7
                   name: Lena Fischer
-                  email: lena.fischer@devsyncapp.me
+                  email: user@example.com
                   role: developer
                   github_username: lfischer
                   avatar: https://avatars.githubusercontent.com/u/77412003?v=4
@@ -3701,7 +3766,7 @@ paths:
                 user:
                   id: 7
                   name: Lena Fischer
-                  email: lena.fischer@devsyncapp.me
+                  email: user@example.com
                   role: developer
                   github_username: lfischer
                   avatar: https://avatars.githubusercontent.com/u/77412003?v=4
@@ -3864,7 +3929,7 @@ paths:
                 user:
                   id: 7
                   name: Lena Fischer
-                  email: lena.fischer@devsyncapp.me
+                  email: user@example.com
                   role: developer
                   github_username: lfischer
                   avatar: https://avatars.githubusercontent.com/u/77412003?v=4
@@ -4199,7 +4264,7 @@ paths:
                   action: task.update
                   resource_type: task
                   resource_id: '412'
-                  ip: 10.4.19.87
+                  ip: 192.0.2.1
                   user_agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15
                   metadata:
                     changed_fields:
@@ -4276,7 +4341,7 @@ paths:
                   action: task.update
                   resource_type: task
                   resource_id: '412'
-                  ip: 10.4.19.87
+                  ip: 192.0.2.1
                   user_agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15
                   metadata:
                     changed_fields:
@@ -4858,7 +4923,6 @@ paths:
       summary: Check GitHub OAuth configuration
       tags: [GitHub Integration]
       operationId: checkGitHubConfig
-      security: []
       responses:
         '200':
           description: GitHub configuration status
@@ -4871,9 +4935,9 @@ paths:
                   client_id_set: true
                   client_secret_set: true
                   redirect_uri_set: true
-                client_id: Ov23liQ8d7RtZ1mY
-                redirect_uri: https://app.devsyncapp.me/api/github/callback
-                frontend_url: https://app.devsyncapp.me
+                client_id: Iv1.4a1b2c3d4e5
+                redirect_uri: https://example.com/api/github/callback
+                frontend_url: https://example.com
         '429':
           description: Rate limit exceeded
           content:
@@ -4908,8 +4972,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/GitHubOAuthResponse'
               example:
-                authorization_url: https://github.com/login/oauth/authorize?client_id=Ov23liQ8d7RtZ1mY&redirect_uri=https%3A%2F%2Fapp.devsyncapp.me%2Fapi%2Fgithub%2Fcallback&scope=read%3Auser%20repo&state=6f1c2ad94be74f0e8c3a5b27d9146fe0
-                state: 6f1c2ad94be74f0e8c3a5b27d9146fe0
+                authorization_url: https://github.com/login/oauth/authorize?client_id=Iv1.4a1b2c3d4e5&redirect_uri=https%3A%2F%2Fexample.com%2Fapi%2Fgithub%2Fcallback&scope=read%3Auser%20repo&state=eyJ1c2VyX2lkIjoxfQ.c2lnbmF0dXJl
+                state: eyJ1c2VyX2lkIjoxfQ.c2lnbmF0dXJl
         '401':
           description: Access token missing, malformed or expired
           content:
@@ -5010,7 +5074,6 @@ paths:
       summary: Handle GitHub OAuth callback using a JSON payload
       tags: [GitHub Integration]
       operationId: postGitHubOAuthCallback
-      security: []
       requestBody:
         required: true
         content:
@@ -5082,7 +5145,6 @@ paths:
       summary: Exchange a GitHub OAuth code for a token
       tags: [GitHub Integration]
       operationId: exchangeGitHubCode
-      security: []
       parameters:
         - name: code
           in: query

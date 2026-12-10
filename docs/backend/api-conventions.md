@@ -1,7 +1,10 @@
 # API Response & Error Conventions
 
-Every `/api/v1/*` response in DevSync is JSON except the two 204 deletes and
-`/api/docs/*`. This document is the error contract the code actually emits —
+Every `/api/v1/*` response in DevSync is JSON except the single 204 delete and
+`/api/docs/*`. Access tokens last 15 minutes and refresh tokens 7 days by
+default (`backend/src/config/config.py`, overridable via
+`JWT_ACCESS_EXPIRE_MINUTES` / `JWT_REFRESH_EXPIRE_DAYS`); both travel only in
+HttpOnly cookies (`JWT_TOKEN_LOCATION = ["cookies"]` in `backend/src/app.py`). This document is the error contract the code actually emits —
 it is written from the handlers, not from intent, and
 [swagger.yaml](swagger.yaml) references it.
 
@@ -12,7 +15,7 @@ Read alongside [rbac.md](rbac.md) (who may call what) and
 
 | Code | Emitted when | Body schema |
 | --- | --- | --- |
-| `200` | Success, including reads, updates and the two deletes that return a confirmation message | resource schema |
+| `200` | Success, including reads, updates and every delete except `DELETE /projects/{project_id}`, which return a JSON confirmation | resource schema |
 | `201` | Resource created | resource schema |
 | `204` | `DELETE /projects/{project_id}` only | empty |
 | `400` | `Content-Type` is not JSON, body is malformed JSON, or an inline validator rejected the payload | `ErrorEnvelope` |
@@ -48,7 +51,7 @@ Common `code` values: `bad_request`, `validation_error`, `unauthorized`,
 | Origin | Status | Envelope |
 | --- | --- | --- |
 | `APIError.to_dict()` (`error_handler.py`) | any | `{ **payload, "message": ..., "status": "error", "code": ..., "request_id": ... }` |
-| `handle_404_error` | 404 | `code not_found`, details `{"error": <str(exc)>}` |
+| `handle_404_error` | 404 | bare `ErrorEnvelope` (`code not_found`); no `details.error` is emitted |
 | `handle_generic_error` | 500 | `code internal_error`, details `{"error": ..., "traceback": ...}` |
 | `validate_json` | 400 | `code bad_request` |
 | `validate_schema` | 400 | `code validation_error`, details `{"errors": { ... }}` |
@@ -82,6 +85,9 @@ checked last, after authorization:
 | `POST /admin/audit-logs/cleanup`, `POST /admin/settings/retention/run` | 5 / 60s |
 | `PUT /admin/settings`, `PUT /admin/users/{user_id}/role` | 10 / 60s |
 | `GET /admin/stats`, `GET /admin/settings` | 20 / 60s |
+| `POST /auth/login`, `POST /auth/register`, `POST /auth/token` | 5 / 60s, **fail-closed** |
+| `POST /auth/refresh` | 10 / 60s, fail-closed |
+| `GET /github/exchange` | 5 / 60s |
 
 Every other route shares the global bucket: **300 requests / 60s**, counted per
 client per endpoint, overridable via `RATE_LIMIT_REQUESTS_PER_WINDOW` and
@@ -92,21 +98,27 @@ effective limit `300 x pod_count`.
 
 ## Public endpoints
 
-These seven operations need no JWT and carry `security: []` in the spec:
+Truly public — no JWT, carrying `security: []` in the spec:
 
 ```
 POST /auth/login          POST /auth/register       POST /auth/token
-GET  /github/config-check  GET  /github/callback     POST /github/callback
-GET  /github/exchange
+GET  /github/callback
 ```
 
-Everything else is `@jwt_required()`. `POST /auth/refresh` is the exception
-*within* that set: it takes `jwt_required(refresh=True)`, so an access token
+Everything else is `@jwt_required()`, including `GET /github/config-check`
+and `GET /github/exchange` (`backend/src/api/routes/github_routes.py`). The
+`POST /github/callback` variant is not public either: it verifies the caller's
+JWT in the request (`verify_jwt_in_request()`) and binds the exchange to that
+account; only the `GET` callback (the GitHub redirect) needs no JWT.
+`POST /auth/refresh` takes `jwt_required(refresh=True)`, so an access token
 gets a `401` even though it is a valid, documented token.
 
-Tokens are accepted from either an `Authorization: Bearer` header or a cookie
-(`JWT_TOKEN_LOCATION = ["cookies", "headers"]`), which is what `CookieAuth` in
-the spec describes.
+HTTP tokens are cookies-only: `JWT_TOKEN_LOCATION = ["cookies"]`
+(`backend/src/app.py`), which is what `CookieAuth` in the spec describes. The
+frontend strips any `Authorization` header (`frontend/src/services/api/client.js`).
+Socket.IO is separate: its handshake additionally accepts a bearer token in
+the auth payload or `Authorization` header (`backend/src/socketio_server.py`),
+but that does not apply to HTTP routes.
 
 ## Deliberate design, not drift
 
@@ -122,9 +134,8 @@ Two behaviours look like inconsistencies and are not:
 
 ## CSRF: cookie auth is double-submit
 
-The API accepts the JWT from a cookie as well as from an `Authorization`
-header, so any cookie-authenticated mutating request has to prove it was not
-cross-site. `JWT_COOKIE_CSRF_PROTECT = True` enables that.
+The API accepts the JWT only from a cookie, so any mutating request has to
+prove it was not cross-site. `JWT_COOKIE_CSRF_PROTECT = True` enables that.
 
 Login sets two double-submit cookies:
 
@@ -139,10 +150,9 @@ callback survives being a cross-site redirect.
 
 Three things worth knowing before you debug a `401`:
 
-- **The cookie wins over the `Authorization` header.** `JWT_TOKEN_LOCATION` is
-  `["cookies", "headers"]` and the first location that yields a token is used,
-  so the CSRF check fires even when a perfectly valid bearer token is also
-  present. Sending the header is not optional on cookie sessions.
+- **There is no bearer fallback on HTTP.** `JWT_TOKEN_LOCATION` is
+  `["cookies"]`, so an `Authorization` header alone earns a `401`; the CSRF
+  check fires on every cookie-authenticated mutating request.
 - **The header is compared against a claim inside the JWT**, not against the
   cookie — `compare_digest(decoded_token["csrf"], header_value)`. A stale
   cookie with a fresh access token fails, and vice versa.
@@ -162,6 +172,5 @@ csrf cookie and get a `401` until the user logs in again.
 3. Echo `X-Request-ID` / `request_id` when reporting failures.
 4. Back off on `429` using the `Retry-After` header; the message differs
    between the per-route and global limiters.
-5. If you authenticate with the cookie, echo `X-CSRF-TOKEN` on every `POST`,
-   `PUT`, `PATCH` and `DELETE` — a bearer token alone is not enough once the
-   cookie is present.
+5. Echo `X-CSRF-TOKEN` on every `POST`, `PUT`, `PATCH` and `DELETE` — HTTP
+   auth is the cookie, and a bearer token alone is not accepted.

@@ -16,14 +16,14 @@ absolute milliseconds.
 # 1. Local stack + migrations
 make db-up
 cd backend
-DATABASE_URL=postgresql://devsync:devsync@localhost:5433/devsync \
+DATABASE_URL=postgresql://devsync:devsync@localhost:5432/devsync \
 FLASK_ENV=development \
   python -c "from src.app import create_app; from flask_migrate import upgrade; \
 app, _ = create_app(); ctx = app.app_context(); ctx.push(); upgrade()"
 
 # 2. Medium dataset (50 users / 10 projects / 5,000 tasks)
 cd ..
-DATABASE_URL=postgresql://devsync:devsync@localhost:5433/devsync \
+DATABASE_URL=postgresql://devsync:devsync@localhost:5432/devsync \
   python scripts/perf-seed.py
 
 # 3. Start the backend however you normally do, then:
@@ -53,7 +53,7 @@ The Postgres integration test (`backend/tests/integration/test_trigram_indexes.p
 asserts exactly this on a temporary table, so the mechanism is covered in CI
 even when the seeded dataset is small.
 
-## Recorded results — 2026-11-15
+## Recorded results (historical) — 2026-11-15
 
 Environment: embedded PostgreSQL 16.2 (`pgserver`, no Docker), 50 users /
 10 projects / 5,000 tasks, gunicorn gevent (1 worker), loopback, N=5 (month)
