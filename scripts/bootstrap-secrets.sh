@@ -2,16 +2,33 @@
 # Populate the 7 Secret Manager containers that infra/terraform owns, so a
 # destroy+recreate (or brand-new project) works end to end.
 # Idempotent: skips any secret that already has a version. Never prints secret values.
-# Usage: PROJECT_ID=<id> bash scripts/bootstrap-secrets.sh [--force]   (--force overwrites)
+# Usage: PROJECT_ID=<id> DATABASE_URL=<cloudsql-dsn> bash scripts/bootstrap-secrets.sh [--force]
+#        (--force overwrites)
 #
 #   GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET   sourced from .env (reuse OAuth app)
 #   JWT_SECRET_KEY / SECRET_KEY / FERNET_KEY / POSTGRES_PASSWORD   generated via python secrets
-#   DATABASE_URL   localhost placeholder (the standing env runs in-cluster postgres
-#                  via the prod overlay patch; this value is only the SM fill)
+#   DATABASE_URL   caller-supplied (required). In production this is the
+#                  managed-db Cloud SQL private-IP DSN (sslmode=require):
+#                  the standing env runs Cloud SQL via the managed-db overlay,
+#                  not in-cluster postgres. A localhost/127.0.0.1 DATABASE_URL
+#                  is refused so a local dev DSN can never land in the prod
+#                  project's Secret Manager by default.
 set -euo pipefail
 
 PROJECT_ID="${PROJECT_ID:?export PROJECT_ID=<gcp project id>}"
 FORCE="${1:-}"
+
+# DATABASE_URL must be supplied by the caller (never defaulted here): refuse
+# unset, empty, or a localhost DSN so this script cannot write a local-dev
+# connection string into the production project's Secret Manager.
+if [[ -z "${DATABASE_URL:-}" ]]; then
+  echo "ERROR: DATABASE_URL is unset. Supply the production Cloud SQL DSN, e.g. DATABASE_URL='postgresql://devsync:<pw>@<cloudsql-private-ip>:5432/devsync?sslmode=require' bash scripts/bootstrap-secrets.sh" >&2
+  exit 1
+fi
+if printf '%s' "$DATABASE_URL" | grep -Eiq '@(\[::1\]|localhost|127\.0\.0\.1|0\.0\.0\.0)([:/]|$)'; then
+  echo "ERROR: DATABASE_URL points at localhost, 127.0.0.1, [::1] or 0.0.0.0; refusing to write a local-dev DSN to Secret Manager for project ${PROJECT_ID}. Supply the managed-db Cloud SQL private-IP DSN instead." >&2
+  exit 1
+fi
 ENV_FILE="$(cd "$(dirname "$0")/.." && pwd)/.env"
 
 exists() {
@@ -51,7 +68,7 @@ FLASK_KEY="$(sed -n 2p <<<"$GEN")"
 FERNET="$(sed -n 3p <<<"$GEN")"
 PGPASS="$(sed -n 4p <<<"$GEN")"
 
-DATABASE_VAL="postgresql://devsync:${PGPASS}@localhost:5432/devsync?sslmode=disable"
+DATABASE_VAL="$DATABASE_URL"
 
 echo "Bootstrapping 7 secrets in project ${PROJECT_ID} (idempotent):"
 put JWT_SECRET_KEY "$JWT_KEY"

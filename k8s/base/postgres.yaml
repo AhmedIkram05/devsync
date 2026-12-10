@@ -1,6 +1,6 @@
-# Standing-environment database (in-cluster Postgres). Promotion path to
-# managed Cloud SQL is the k8s/overlays/managed-db overlay (reviewed,
-# unapplied by design) — that overlay deletes this file via patch.
+# In-cluster Postgres for dev/PR/base only. Production uses Cloud SQL via
+# the k8s/overlays/managed-db overlay, which IS applied and deletes this
+# file via patch ($patch: delete).
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:

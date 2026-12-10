@@ -1,3 +1,5 @@
+> **Historical (2026-12-10):** superseded — kept for the record only. Live truth is in `README.md` and `docs/deep-dives.md`.
+
 # ADR 0003 — Global Presence via Redis TTL; Reconnect Backfill via Refetch
 
 **Status:** Accepted (grill round 3, P4)

@@ -1,3 +1,5 @@
+> **Historical (2026-12-10):** superseded — kept for the record only. Live truth is in `README.md` and `docs/deep-dives.md`.
+
 # ADR 0002 — Phase 2 Scales via `message_queue` Only; No Session Affinity by Default
 
 **Status:** Accepted (grill round 3, P3)

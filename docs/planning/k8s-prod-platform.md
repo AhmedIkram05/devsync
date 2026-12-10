@@ -1,3 +1,5 @@
+> **Historical (2026-12-10):** superseded — kept for the record only. Live truth is in `README.md` and `docs/deep-dives.md`.
+
 # DevSync K8s Prod Platform — Full-Stack on Standing GKE Standard (zonal)
 
 **Document Type:** Phase Plan (implementation-ready)

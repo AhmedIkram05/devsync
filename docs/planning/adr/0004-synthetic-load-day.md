@@ -1,3 +1,5 @@
+> **Historical (2026-12-10):** superseded — kept for the record only. Live truth is in `README.md` and `docs/deep-dives.md`.
+
 # ADR 0004 — Synthetic Load Day Is the Phase 2 Trigger (N=500, In-Cluster Job)
 
 **Status:** Accepted (grill round 3, P1–P2)

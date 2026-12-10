@@ -66,8 +66,8 @@ The absolute thresholds gate every run. The relative gate works like this:
 
 ```sh
 # 1. DB (Postgres) + backend
-make db-up                                   # local compose maps Postgres to :5433
-cd backend && export DATABASE_URL=postgresql://devsync:devsync@localhost:5433/devsync
+make db-up                                   # local compose maps Postgres to :5432
+cd backend && export DATABASE_URL=postgresql://devsync:devsync@localhost:5432/devsync
 # development (NOT testing — testing pins SQLite in-memory, so the schema
 # created by this process would never reach the gunicorn process under load)
 export FLASK_ENV=development JWT_SECRET_KEY=dev-local-jwt-secret
@@ -88,7 +88,12 @@ k6 run --vus 10 --duration 30s --summary-export=/tmp/k6-summary.json tests/perf/
 
 ## Latest measured results
 
-Real runs, `10 VUs × 30s` against the authenticated developer surface
+Current committed baseline (`backend/tests/perf/baseline.json`, captured
+2026-10-26): **p95 41.51 ms, p99 87.25 ms, 43.19 req/s**. The gates remain
+p95 < 500 ms, p99 < 1000 ms and error rate < 1%.
+
+Historical receipts (kept for the record; not the current baseline) — real
+runs, `10 VUs × 30s` against the authenticated developer surface
 (`register → login → JWT → /dashboard + /dashboard/client`), single gevent
 gunicorn worker + Postgres 16:
 

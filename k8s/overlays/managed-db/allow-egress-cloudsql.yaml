@@ -25,7 +25,7 @@ spec:
   # enforcement turns on.
   - to:
     - ipBlock:
-        cidr: 10.60.0.0/24
+        cidr: 10.50.40.0/24
     ports:
     - protocol: TCP
       port: 5432
