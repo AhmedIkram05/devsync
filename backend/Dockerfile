@@ -1,7 +1,7 @@
 # ===== Build Stage =====
 # Base images are digest-pinned (patch tag + digest) so a re-push of a tag
 # cannot change what we build. python:3.14-slim-bookworm resolved to 3.14.8.
-FROM python:3.15.3-slim-bookworm@sha256:703fe652e2a2e47adbeaad9e7513221004a80f013c7c2e01a5ddccf2854c43cc AS build
+FROM python:3.15.3-slim-bookworm@sha256:d774b04182cb28e408cc2857045ca7de23fcd4e813e901ea7c7038c0f43c8017 AS build
 
 # uv is digest-only pinned: no numbered release tag matches the digest that
 # ":latest" points at (checked 0.5.10-0.9.0), so the digest is the exact ref.
@@ -30,7 +30,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     VIRTUAL_ENV=/opt/venv /uv/bin/uv pip install -r requirements.txt
 
 # ===== Runtime Stage =====
-FROM python:3.15.3-slim-bookworm@sha256:703fe652e2a2e47adbeaad9e7513221004a80f013c7c2e01a5ddccf2854c43cc
+FROM python:3.15.3-slim-bookworm@sha256:d774b04182cb28e408cc2857045ca7de23fcd4e813e901ea7c7038c0f43c8017
 
 COPY --from=ghcr.io/astral-sh/uv@sha256:4a1f3666816dafadd20ceb71eac9a7d56d7ef30279f7d64048519ab901ada336 /uv /uv/bin/uv
 
