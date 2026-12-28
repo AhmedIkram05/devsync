@@ -604,7 +604,7 @@ jobs:
       - name: Set up Kustomize
         uses: imranismail/setup-kustomize@53f941b41dca13ed61874bbc6b4b6e1562877530 # v3.0.0
         with:
-          kustomize-version: 5.4.3
+          kustomize-version: 5.8.3
 
       - name: Install kubeconform
         run: |
@@ -615,6 +615,7 @@ jobs:
 
       - name: Build overlays + kubeconform -strict
         run: |
+          set -o pipefail
           kustomize build k8s/overlays/prod | kubeconform -strict -ignore-missing-schemas
           kustomize build k8s/overlays/managed-db | kubeconform -strict -ignore-missing-schemas
           kustomize build k8s/overlays/pr | kubeconform -strict -ignore-missing-schemas
@@ -625,6 +626,7 @@ jobs:
       # literal "$(POSTGRES_PASSWORD)" - so the invariant is asserted here.
       - name: Guard kubelet $(VAR) env expansion order
         run: |
+          set -o pipefail
           python3 -m pip install --quiet pyyaml
           for overlay in prod managed-db pr; do
             kustomize build "k8s/overlays/$overlay" \
